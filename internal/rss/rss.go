@@ -3,12 +3,14 @@ package rss
 import (
 	"context"
 	"encoding/xml"
-	"fmt"
 	"html"
 	"io"
 	"net/http"
+	"time"
 
+	"github.com/google/uuid"
 	conf "github.com/sami-the-dev/gator/internal/config"
+	"github.com/sami-the-dev/gator/internal/database"
 )
 
 type RSSFeed struct {
@@ -76,7 +78,24 @@ func ScrapeFeeds(s *conf.State) error {
 	}
 
 	for _, item := range fetchedFeed.Channel.Item {
-		fmt.Println(item.Title)
+		t, err := time.Parse(time.RFC1123Z, item.PubDate)
+		if err != nil {
+			return err
+		}
+		payload := database.CreatePostParams{
+			ID:          uuid.New(),
+			Title:       item.Title,
+			Url:         item.Link,
+			Description: item.Description,
+			FeedID:      NextFeedToFetch.ID,
+			PublishedAt: t,
+		}
+		_, error := s.Db.CreatePost(context.Background(), payload)
+
+		if error != nil {
+			return err
+		}
+
 	}
 
 	return nil

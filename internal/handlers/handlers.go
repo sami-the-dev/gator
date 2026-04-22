@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,14 +20,12 @@ import (
 
 func HandlerLogin(s *conf.State, cmd commands.Command) error {
 	if len(cmd.Args) != 1 {
-		fmt.Printf("expected 1 argument the username")
-		os.Exit(1)
+		return fmt.Errorf("expected 1 argument the username")
 	}
 	username := cmd.Args[0]
 	user, err := s.Db.GetUser(context.Background(), username)
 	if err == sql.ErrNoRows {
-		os.Exit(1)
-		return err
+		return fmt.Errorf("user not found")
 	}
 	userSetErr := s.Config.SetUser(user.Name)
 	if userSetErr != nil {
@@ -100,14 +99,14 @@ func HandlerAggregate(s *conf.State, cmd commands.Command) error {
 		return err
 	}
 	fmt.Printf("Collecting feeds every %v\n", timeBetweenRequests)
-	tikcer := time.NewTicker(timeBetweenRequests)
-	defer tikcer.Stop()
+	ticker := time.NewTicker(timeBetweenRequests)
+	defer ticker.Stop()
 
-	for ; ; <-tikcer.C {
+	for ; ; <-ticker.C {
 		err := rss.ScrapeFeeds(s)
 		if err != nil {
 			fmt.Println("error:", err)
-			return err
+			continue
 		}
 	}
 
@@ -131,16 +130,18 @@ func HandlerAddFeed(s *conf.State, cmd commands.Command, user database.User) err
 		UserID:    user.ID,
 	}
 	createdFeed, err := s.Db.CreateFeed(context.Background(), feed)
-
+	if err != nil {
+		return err
+	}
 	feedFollow := database.CreateFeedFollowParams{
 		ID:     uuid.New(),
 		FeedID: createdFeed.ID,
 		UserID: user.ID,
 	}
 
-	_, error := s.Db.CreateFeedFollow(context.Background(), feedFollow)
-	if err != nil {
-		return error
+	_, feedErr := s.Db.CreateFeedFollow(context.Background(), feedFollow)
+	if feedErr != nil {
+		return feedErr
 	}
 	fmt.Print(createdFeed)
 
@@ -203,10 +204,47 @@ func HandlerUnfollow(s *conf.State, cmd commands.Command, user database.User) er
 		FeedID: feed.ID,
 	}
 
-	error := s.Db.UnfollowFeed(context.Background(), payload)
-	if error != nil {
-		return error
+	unFollowError := s.Db.UnfollowFeed(context.Background(), payload)
+	if unFollowError != nil {
+		return unFollowError
 	}
 
 	return nil
+}
+
+func HandlerBrowse(s *conf.State, cmd commands.Command, user database.User) error {
+
+	var limit int32 = 2 // default
+
+	if len(cmd.Args) > 0 {
+
+		n, err := strconv.Atoi(cmd.Args[0])
+
+		if err != nil {
+
+			return err
+
+		}
+
+		limit = int32(n)
+
+	}
+
+	payload := database.GetPostsForUserParams{
+		UserID: user.ID,
+		Limit:  limit,
+	}
+
+	posts, err := s.Db.GetPostsForUser(context.Background(), payload)
+
+	if err != nil {
+		return err
+	}
+
+	for _, post := range posts {
+		fmt.Println(post)
+	}
+
+	return nil
+
 }
