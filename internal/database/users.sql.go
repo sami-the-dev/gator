@@ -24,7 +24,7 @@ RETURNING id, created_at, updated_at, name
 `
 
 type CreateUserParams struct {
-	ID        uuid.NullUUID
+	ID        uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	Name      string
@@ -48,7 +48,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const deleteAllusers = `-- name: DeleteAllusers :exec
-TRUNCATE TABLE users
+TRUNCATE users CASCADE
 `
 
 func (q *Queries) DeleteAllusers(ctx context.Context) error {

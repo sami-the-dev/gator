@@ -11,7 +11,7 @@ RETURNING *;
 SELECT * FROM users WHERE name = $1;
 
 -- name: DeleteAllusers :exec
-TRUNCATE TABLE users;
+TRUNCATE users CASCADE;
 
 -- name: GetAllUsers :many
 SELECT * FROM users;

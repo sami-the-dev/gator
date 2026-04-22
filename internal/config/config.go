@@ -3,11 +3,17 @@ package config
 import (
 	"encoding/json"
 	"os"
+
+	"github.com/sami-the-dev/gator/internal/database"
 )
 
 type Config struct {
-	DbUrl             string `json:"db_url"`
+	DbUrl           string `json:"db_url"`
 	CurrentUserName string `json:"current_user_name"`
+}
+type State struct {
+	Config *Config
+	Db     *database.Queries
 }
 
 func (c *Config) SetUser(name string) error {
